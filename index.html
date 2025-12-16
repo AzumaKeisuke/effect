@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>VRMモデル＆アニメーション テストツール with Local Effekseer</title>
+  <style>
+    body { background: #7e7e7e; color: #fff; font-family: "Segoe UI", "Meiryo", sans-serif; margin: 0; }
+    h1 { text-align: center; font-size: 2em; letter-spacing: 0.1em; color: #fff; margin: 1.5em 0 1em 0; text-shadow: 0 2px 8px #000, 0 0 2px #ffd60099; }
+    .main-area { display: flex; flex-direction: row; justify-content: center; align-items: flex-start; gap: 2.5em; margin: 0 auto; max-width: 1200px; }
+    #avatar-canvas { background-color: #fff; background-image: linear-gradient(45deg, #ccc 25%, transparent 25%, transparent 75%, #ccc 75%, #ccc), linear-gradient(45deg, #ccc 25%, transparent 25%, transparent 75%, #ccc 75%, #ccc); background-size: 40px 40px; background-position: 0 0, 20px 20px; display: block; width: 600px; height: 800px; border: 3px solid #ccc; border-radius: 10px; box-shadow: 0 2px 24px #000c; margin: 0; }
+    .control-panel { background: rgba(226, 226, 226, 0.98); border-radius: 14px; box-shadow: 0 6px 32px rgba(0,0,0,0.17); border: 2px solid #fff; padding: 2em 2.5em 2.5em 2.5em; min-width: 530px; max-width: 550px; display: flex; flex-direction: column; box-shadow: 0 2px 24px #000c; gap: 1.7em; }
+    .form-row { display: flex; align-items: center; gap: 1em; flex-wrap: wrap; margin-bottom: 0.6em; }
+    .form-row label { font-weight: bold; min-width: 6em; color: #000000; letter-spacing: 0.04em; }
+    button, select, input[type="file"] { font-size: 1em; padding: 0.43em 1.2em; border: 2px solid #fff; border-radius: 7px; background: #ffffff; color: #000000; font-weight: bold; transition: background 0.2s, color 0.2s, box-shadow 0.2s; margin-right: 0.5em; box-shadow: 0 4px 0 #979797, 0 2px 8px #0008; position: relative; top: 0; transition: background 0.2s, color 0.2s, box-shadow 0.15s, top 0.1s; }
+    button:active, button:focus { background: #808080; color: #111; top: 2px; box-shadow: 0 2px 0 #fff, 0 1px 2px #0006; }
+    button:disabled, select:disabled { background: #636363; color: #888; border-color: #636363; box-shadow: none; cursor: not-allowed; }
+    .control-group { display: flex; flex-wrap: wrap; gap: 1.1em; justify-content: flex-start; }
+    ::file-selector-button { border: 2px solid #000000; border-radius: 7px; background: #ffffff; color: #000000; font-weight: bold; padding: 0.4em 1em; margin-right: 0.6em; cursor: pointer; transition: background 0.2s, color 0.2s; }
+    ::file-selector-button:active { background: #fff; color: #111; }
+    input[type="file"] { color: #000000; border: none; background: #ffffff; font-weight: bold; max-width: 400px; }
+    .section-title { color: #333; font-weight: bold; margin: 0 0 0.5em 0; border-bottom: 2px solid #888; display: inline-block; }
+  </style>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/",
+      "@pixiv/three-vrm": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3/lib/three-vrm.module.js",
+      "@pixiv/three-vrm-animation": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-animation@3/lib/three-vrm-animation.module.js"
+    }
+  }
+  </script>
+  <script src="js/effekseer.min.js"></script>
+
+</head>
+<body>
+  <h1>VRM & Local Effekseer Player</h1>
+  <div class="main-area">
+    <canvas id="avatar-canvas" width="600" height="800"></canvas>
+    <div class="control-panel">
+      <!-- VRM/VRMA 関連 -->
+      <div>
+        <div class="section-title">VRM Model</div>
+        <div class="form-row">
+          <label for="vrm-file">VRM File</label>
+          <input type="file" id="vrm-file" accept=".vrm">
+        </div>
+        <div class="form-row">
+          <label for="vrma-files">VRMA Files</label>
+          <input type="file" id="vrma-files" accept=".vrma" multiple>
+        </div>
+        <div class="form-row">
+          <button id="load-model-btn">Load Model & Anim</button>
+        </div>
+      </div>
+
+      <hr style="border: none; border-top: 1.5px solid #fff; margin: 0.5em 0;">
+
+      <!-- アニメーション制御 -->
+      <div>
+        <div class="section-title">Animation Control</div>
+        <div class="form-row">
+          <label for="anim-list">Select Anim</label>
+          <select id="anim-list" disabled>
+            <option value="">--- None ---</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <button id="anim-play-btn" disabled>Play</button>
+          <button id="anim-stop-btn">Stop</button>
+        </div>
+        <div class="control-group">
+            <button onclick="avatar.lipSync(1)">LipSync On</button>
+            <button onclick="avatar.lipSync(-1)">LipSync Off</button>
+            <button onclick="avatar.blink(1)">Blink On</button>
+            <button onclick="avatar.blink(-1)">Blink Off</button>
+        </div>
+      </div>
+
+      <hr style="border: none; border-top: 1.5px solid #fff; margin: 0.5em 0;">
+
+      <!-- Effekseer ローカル読み込み -->
+      <div>
+        <div class="section-title">Effekseer (Local)</div>
+        <div style="font-size: 0.9em; color:#333; margin-bottom: 10px;">
+            ※ .efkファイル(複数可)と、テクスチャ/モデル等を全て選択してください。
+        </div>
+        
+        <div class="form-row">
+            <label for="efk-main-file">1. .efk Files</label>
+            <input type="file" id="efk-main-file" accept=".efk, .efkefc" multiple>
+        </div>
+        <div class="form-row">
+            <label for="efk-res-files">2. Resources</label>
+            <input type="file" id="efk-res-files" multiple>
+            <span style="color:#000;font-size:0.8em;">(Textures, Models, etc)</span>
+        </div>
+        <div class="form-row">
+            <button id="efk-load-btn">Register Files</button>
+        </div>
+
+        <div class="form-row">
+            <label for="efk-list">Select Effect</label>
+            <select id="efk-list" disabled style="min-width: 150px;">
+                <option value="">--- None ---</option>
+            </select>
+        </div>
+
+        <div class="control-group" style="margin-top:1em;">
+            <button id="efk-play-btn" disabled>Play Effect</button>
+            <button id="efk-stop-btn" onclick="if(effekseerContext) effekseerContext.stopAll();" disabled>Stop All</button>
+        </div>
+        
+        <div style="margin-top: 1em;">
+            <p style="color:#000; margin-bottom: 0.5em; font-weight:bold;">Effect Position (Relative)</p>
+            <div class="form-row">
+                X:<input id="efk_posx" type="number" value="0" style="width: 60px;">
+                Y:<input id="efk_posy" type="number" value="0" style="width: 60px;">
+                Z:<input id="efk_posz" type="number" value="0" style="width: 60px;">
+            </div>
+        </div>
+      </div>
+
+      <hr style="border: none; border-top: 1.5px solid #fff; margin: 0.5em 0;">
+      <div class="form-row">
+        <button id="save-image-btn">Save Screenshot</button>
+      </div>
+
+    </div>
+  </div>
+
+  <script type="module">
+    import { AvatarLoader } from './avatarlib.js';
+    import * as THREE from 'three';
+
+    // Effekseer用変数
+    let effekseerContext = null;
+    let currentLoadedEffect = null; // 現在ロード済み(メモリ展開済み)のエフェクトデータ
+    let resourceFilesMap = {}; // ファイル名 -> Fileオブジェクトのマッピング
+    let efkFilesMap = {}; // ファイル名 -> .efk Fileオブジェクトのマッピング
+
+    // グローバル公開 (デバッグ用)
+    window.effekseerContext = null;
+
+    // --- Effekseer 再生関数 ---
+    const playCurrentEffect = () => {
+        if (!effekseerContext || !currentLoadedEffect) {
+            console.warn('Effect not loaded.');
+            return;
+        }
+        
+        // 再生
+        const handle = effekseerContext.play(currentLoadedEffect);
+        
+        if (handle) {
+            // 位置合わせ
+            const modelPosition = avatar && avatar.vrm ? avatar.vrm.scene.position : new THREE.Vector3(0,0,0);
+            const relX = parseFloat(document.getElementById("efk_posx").value) || 0;
+            const relY = parseFloat(document.getElementById("efk_posy").value) || 0;
+            const relZ = parseFloat(document.getElementById("efk_posz").value) || 0;
+
+            handle.setLocation(modelPosition.x + relX, modelPosition.y + relY, modelPosition.z + relZ);
+        }
+    };
+
+    document.getElementById('efk-play-btn').addEventListener('click', playCurrentEffect);
+
+
+    // --- メイン処理 ---
+    let avatar = new AvatarLoader('avatar-canvas', (renderer) => {
+        // Effekseer 初期化
+        effekseer.initRuntime('js/effekseer.wasm', () => {
+            console.log("Effekseer runtime initialized.");
+            effekseerContext = effekseer.createContext();
+            
+            // WebGLコンテキストの初期化設定
+            // メモリ不足(out of bounds)エラーを防ぐためにインスタンス数と矩形数を増やす
+            effekseerContext.init(renderer.getContext(), {
+                instanceMaxCount: 8000,
+                squareMaxCount: 32000,
+            });
+            window.effekseerContext = effekseerContext;
+
+            // ★カスタムリソースローダーの設定★
+            // エフェクトファイル内で指定されたパス（テクスチャ等）を、ユーザーがアップロードしたFileオブジェクトにマッピングして読み込む
+            effekseerContext.setResourceLoader((path, onload, onerror) => {
+                // パスからファイル名のみ抽出 (フォルダ構造は無視してフラットに検索する簡易実装)
+                const filename = path.split('/').pop(); 
+                
+                const file = resourceFilesMap[filename];
+                if (!file) {
+                    console.warn(`Resource not found in selected files: ${path} (looking for ${filename})`);
+                    if (onerror) onerror();
+                    return;
+                }
+
+                const ext = filename.split('.').pop().toLowerCase();
+                const objectUrl = URL.createObjectURL(file);
+
+                if (['png', 'jpg', 'jpeg', 'bmp', 'gif'].includes(ext)) {
+                    // 画像の場合
+                    const img = new Image();
+                    img.onload = () => {
+                        onload(img);
+                        URL.revokeObjectURL(objectUrl);
+                    };
+                    img.onerror = (e) => {
+                        console.error("Image load failed", e);
+                        if(onerror) onerror();
+                    };
+                    img.src = objectUrl;
+                } else {
+                    // バイナリデータ (.bin, .efkmodel 等) の場合
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                        onload(reader.result);
+                    };
+                    reader.onerror = () => {
+                         console.error("Binary load failed");
+                         if(onerror) onerror();
+                    };
+                    reader.readAsArrayBuffer(file);
+                }
+            });
+
+            document.getElementById('efk-stop-btn').disabled = false;
+
+        }, () => console.error("Failed to initialize Effekseer runtime."));
+    });
+
+    // レンダリングループフック
+    avatar.onAnimate = (deltaTime) => {
+        if (effekseerContext) {
+            effekseerContext.update(deltaTime * 60.0);
+        }
+    };
+    avatar.onAfterRender = () => {
+        if (effekseerContext) {
+            effekseerContext.setProjectionMatrix(avatar.camera.projectionMatrix.elements);
+            effekseerContext.setCameraMatrix(avatar.camera.matrixWorldInverse.elements);
+            effekseerContext.draw();
+            avatar.renderer.resetState();
+        }
+    };
+    window.avatar = avatar;
+
+
+    // --- Effekseer ファイル読み込み UI処理 ---
+    const efkMainInput = document.getElementById('efk-main-file');
+    const efkResInput = document.getElementById('efk-res-files');
+    const efkLoadBtn = document.getElementById('efk-load-btn');
+    const efkList = document.getElementById('efk-list');
+
+    // 指定されたFileオブジェクトをEffekseerにロードする関数
+    const loadEffectFromFile = (file) => {
+        if (!effekseerContext) return;
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const arrayBuffer = e.target.result;
+            
+            // 以前のエフェクトがあれば解放（推奨）
+            if (currentLoadedEffect) {
+                effekseerContext.releaseEffect(currentLoadedEffect);
+                currentLoadedEffect = null;
+            }
+
+            // ロード実行
+            currentLoadedEffect = effekseerContext.loadEffect(
+                arrayBuffer, 
+                1.0, // scale
+                () => {
+                    console.log(`Effect Loaded: ${file.name}`);
+                    document.getElementById('efk-play-btn').disabled = false;
+                },
+                (msg, url) => {
+                    console.error("Failed to load effect.", msg, url);
+                    alert(`Failed to load effect: ${file.name}\nResource might be missing.`);
+                }
+            );
+        };
+        reader.readAsArrayBuffer(file);
+    };
+
+    // Register Files ボタン
+    efkLoadBtn.addEventListener('click', () => {
+        if (!effekseerContext) {
+            alert("Effekseer engine not ready.");
+            return;
+        }
+
+        const mainFiles = efkMainInput.files;
+        if (!mainFiles || mainFiles.length === 0) {
+            alert("Please select .efk file(s).");
+            return;
+        }
+
+        // 1. リソースマップの更新 (全てのファイルをマップに登録)
+        resourceFilesMap = {};
+        
+        // リソース用inputのファイルを登録
+        if (efkResInput.files) {
+            for (let i = 0; i < efkResInput.files.length; i++) {
+                const f = efkResInput.files[i];
+                resourceFilesMap[f.name] = f;
+            }
+        }
+        // メインファイル自身もリソースとして登録しておく
+        for (let i = 0; i < mainFiles.length; i++) {
+            const f = mainFiles[i];
+            resourceFilesMap[f.name] = f;
+        }
+
+        // 2. プルダウンリストの更新
+        efkList.innerHTML = '';
+        efkFilesMap = {};
+
+        for (let i = 0; i < mainFiles.length; i++) {
+            const f = mainFiles[i];
+            efkFilesMap[f.name] = f;
+
+            const opt = document.createElement('option');
+            opt.value = f.name;
+            opt.textContent = f.name;
+            efkList.appendChild(opt);
+        }
+
+        efkList.disabled = false;
+
+        // 3. 先頭のエフェクトを自動ロード
+        if (mainFiles.length > 0) {
+            efkList.selectedIndex = 0;
+            loadEffectFromFile(mainFiles[0]);
+        }
+        
+        console.log("Registered files. Resources:", Object.keys(resourceFilesMap).length, "Effects:", mainFiles.length);
+    });
+
+    // プルダウン変更時
+    efkList.addEventListener('change', (e) => {
+        const name = e.target.value;
+        const file = efkFilesMap[name];
+        if (file) {
+            // エフェクト切り替え時に全停止するかは任意だが、ここでは継続再生を許可する設計
+            // ただし古いリソース開放のため loadEffectFromFile 内で releaseEffect している
+            loadEffectFromFile(file);
+        }
+    });
+
+
+    // --- 以下、VRM関連 UI操作ロジック ---
+    let selectedVrmFile = null, selectedVrmaFiles = [], selectedVrmaNames = [];
+    document.getElementById('vrm-file').addEventListener('change', (e) => { selectedVrmFile = e.target.files[0]; });
+    document.getElementById('vrma-files').addEventListener('change', (e) => {
+      let files = Array.from(e.target.files);
+      if (files.length > 15) { files = files.slice(0, 15); }
+      selectedVrmaFiles = files;
+      selectedVrmaNames = files.map(f => f.name);
+    });
+    
+    document.getElementById('load-model-btn').addEventListener('click', async () => {
+      if (!selectedVrmFile) { alert('VRMファイルを選択してください'); return; }
+      avatar.clearScene();
+      await avatar.loadModelFromFile(selectedVrmFile, selectedVrmaFiles);
+      
+      const animList = document.getElementById('anim-list');
+      animList.innerHTML = '';
+      if (selectedVrmaFiles.length === 0) {
+          let opt = document.createElement('option');
+          opt.value = "";
+          opt.textContent = "--- None ---";
+          animList.appendChild(opt);
+      } else {
+          selectedVrmaNames.forEach((name, idx) => {
+            let opt = document.createElement('option');
+            opt.value = idx;
+            opt.textContent = name;
+            animList.appendChild(opt);
+          });
+      }
+      
+      animList.disabled = selectedVrmaFiles.length === 0;
+      document.getElementById('anim-play-btn').disabled = selectedVrmaFiles.length === 0;
+      if (animList.options.length > 0 && selectedVrmaFiles.length > 0) animList.selectedIndex = 0;
+    });
+
+    const animList = document.getElementById('anim-list');
+    const animPlayBtn = document.getElementById('anim-play-btn');
+    const animStopBtn = document.getElementById('anim-stop-btn');
+    
+    animPlayBtn.addEventListener('click', () => {
+      let idx = parseInt(animList.value, 10);
+      if (!isNaN(idx)) avatar.action(idx);
+    });
+    animStopBtn.addEventListener('click', () => { avatar.action(-1); });
+    
+    animList.addEventListener('change', () => { 
+        animPlayBtn.disabled = (animList.value === "" || animList.value === undefined); 
+    });
+    
+    document.getElementById('save-image-btn').addEventListener('click', () => {
+      if (avatar && avatar.vrm) { avatar.saveAsImage('vrm_character.png'); } 
+      else { alert('モデルが読み込まれていません。'); }
+    });
+  </script>
+</body>
+</html>
