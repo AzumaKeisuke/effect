@@ -19,6 +19,10 @@
     ::file-selector-button:active { background: #fff; color: #111; }
     input[type="file"] { color: #000000; border: none; background: #ffffff; font-weight: bold; max-width: 400px; }
     .section-title { color: #333; font-weight: bold; margin: 0 0 0.5em 0; border-bottom: 2px solid #888; display: inline-block; }
+    /* スライドバーのスタイル */
+    input[type="range"] { flex-grow: 1; margin: 0; padding: 0; height: 1.5em; }
+    .param-row { display: flex; align-items: center; gap: 10px; }
+    .param-row input[type="number"] { width: 60px; text-align: right; margin-left: auto; }
   </style>
 
   <script type="importmap">
@@ -39,7 +43,6 @@
   <div class="main-area">
     <canvas id="avatar-canvas" width="600" height="800"></canvas>
     <div class="control-panel">
-      <!-- VRM/VRMA 関連 -->
       <div>
         <div class="section-title">VRM Model</div>
         <div class="form-row">
@@ -57,7 +60,6 @@
 
       <hr style="border: none; border-top: 1.5px solid #fff; margin: 0.5em 0;">
 
-      <!-- アニメーション制御 -->
       <div>
         <div class="section-title">Animation Control</div>
         <div class="form-row">
@@ -70,6 +72,11 @@
           <button id="anim-play-btn" disabled>Play</button>
           <button id="anim-stop-btn">Stop</button>
         </div>
+        <div class="form-row" style="background: rgba(0,0,0,0.05); padding: 5px; border-radius: 5px; border: 1px dashed #666; margin-top: 10px;">
+            <button id="bind-effect-btn" disabled style="font-size: 0.8em; padding: 0.3em 0.8em;">Bind Current Effect</button>
+            <button id="unbind-effect-btn" disabled style="font-size: 0.8em; padding: 0.3em 0.8em;">Unbind</button>
+            <span id="binding-status" style="font-size: 0.8em; color: #000; margin-left: 5px;">(No binding)</span>
+        </div>
         <div class="control-group">
             <button onclick="avatar.lipSync(1)">LipSync On</button>
             <button onclick="avatar.lipSync(-1)">LipSync Off</button>
@@ -80,7 +87,6 @@
 
       <hr style="border: none; border-top: 1.5px solid #fff; margin: 0.5em 0;">
 
-      <!-- Effekseer ローカル読み込み -->
       <div>
         <div class="section-title">Effekseer (Local)</div>
         <div style="font-size: 0.9em; color:#333; margin-bottom: 10px;">
@@ -113,14 +119,45 @@
         </div>
         
         <div style="margin-top: 1em;">
-            <p style="color:#000; margin-bottom: 0.5em; font-weight:bold;">Effect Position (Relative)</p>
-            <div class="form-row">
-                X:<input id="efk_posx" type="number" value="0" style="width: 60px;">
-                Y:<input id="efk_posy" type="number" value="0" style="width: 60px;">
-                Z:<input id="efk_posz" type="number" value="0" style="width: 60px;">
+            <p style="color:#000; margin-bottom: 0.5em; font-weight:bold;">Effect Parameters</p>
+            <label style="font-size: 0.9em; font-weight: normal; min-width: auto; color:#000; margin-bottom: 5px; display: block;">Position (Relative to VRM center)</label>
+            <div class="param-row">
+                <label style="min-width: 2em; font-weight: normal;">X:</label>
+                <input id="efk_posx_range" type="range" min="-5" max="5" step="0.05" value="0">
+                <input id="efk_posx" type="number" min="-5" max="5" step="0.05" value="0">
+            </div>
+            <div class="param-row">
+                <label style="min-width: 2em; font-weight: normal;">Y:</label>
+                <input id="efk_posy_range" type="range" min="-5" max="5" step="0.05" value="0">
+                <input id="efk_posy" type="number" min="-5" max="5" step="0.05" value="0">
+            </div>
+            <div class="param-row">
+                <label style="min-width: 2em; font-weight: normal;">Z:</label>
+                <input id="efk_posz_range" type="range" min="-5" max="5" step="0.05" value="0">
+                <input id="efk_posz" type="number" min="-5" max="5" step="0.05" value="0">
+            </div>
+
+            <label style="font-size: 0.9em; font-weight: normal; min-width: auto; color:#000; margin-top: 10px; margin-bottom: 5px; display: block;">Scale</label>
+            <div class="param-row">
+                <label style="min-width: 2em; font-weight: normal;">S:</label>
+                <input id="efk_scale_range" type="range" min="0.1" max="5" step="0.05" value="1.0">
+                <input id="efk_scale" type="number" min="0.1" max="5" step="0.05" value="1.0">
             </div>
         </div>
       </div>
+
+      <!-- ▼▼▼ ここから追加 ▼▼▼ -->
+      <div>
+        <div class="section-title">Background</div>
+        <div class="form-row">
+          <label for="bg-image-file">Image File</label>
+          <input type="file" id="bg-image-file" accept="image/png, image/jpeg">
+        </div>
+        <div class="form-row">
+          <button id="clear-bg-btn">Clear Background</button>
+        </div>
+      </div>
+      <!-- ▲▲▲ ここまで追加 ▲▲▲ -->
 
       <hr style="border: none; border-top: 1.5px solid #fff; margin: 0.5em 0;">
       <div class="form-row">
@@ -136,11 +173,43 @@
 
     // Effekseer用変数
     let effekseerContext = null;
-    let currentLoadedEffect = null; // 現在ロード済み(メモリ展開済み)のエフェクトデータ
-    let resourceFilesMap = {}; // ファイル名 -> Fileオブジェクトのマッピング
-    let efkFilesMap = {}; // ファイル名 -> .efk Fileオブジェクトのマッピング
+    let currentLoadedEffect = null; 
+    let resourceFilesMap = {}; 
+    let efkFilesMap = {}; 
 
-    // グローバル公開 (デバッグ用)
+    const animBindings = {}; 
+    const bindBtn = document.getElementById('bind-effect-btn');
+    const unbindBtn = document.getElementById('unbind-effect-btn');
+    const bindingStatus = document.getElementById('binding-status');
+
+    // EffekseerパラメータUI要素の取得
+    const efkPosXRange = document.getElementById('efk_posx_range');
+    const efkPosYRange = document.getElementById('efk_posy_range');
+    const efkPosZRange = document.getElementById('efk_posz_range');
+    const efkPosX = document.getElementById('efk_posx');
+    const efkPosY = document.getElementById('efk_posy');
+    const efkPosZ = document.getElementById('efk_posz');
+    const efkScaleRange = document.getElementById('efk_scale_range');
+    const efkScale = document.getElementById('efk_scale');
+
+    // スライドバーと数値入力の同期ロジック
+    const setupSync = (rangeElement, numberElement) => {
+        rangeElement.addEventListener('input', () => { numberElement.value = rangeElement.value; });
+        numberElement.addEventListener('change', () => { 
+            let val = parseFloat(numberElement.value);
+            if (val < parseFloat(rangeElement.min)) val = parseFloat(rangeElement.min);
+            if (val > parseFloat(rangeElement.max)) val = parseFloat(rangeElement.max);
+            rangeElement.value = val;
+            numberElement.value = val;
+        });
+        numberElement.value = rangeElement.value;
+    };
+
+    setupSync(efkPosXRange, efkPosX);
+    setupSync(efkPosYRange, efkPosY);
+    setupSync(efkPosZRange, efkPosZ);
+    setupSync(efkScaleRange, efkScale);
+
     window.effekseerContext = null;
 
     // --- Effekseer 再生関数 ---
@@ -150,17 +219,20 @@
             return;
         }
         
-        // 再生
         const handle = effekseerContext.play(currentLoadedEffect);
         
         if (handle) {
-            // 位置合わせ
+            // 1. 位置合わせ
             const modelPosition = avatar && avatar.vrm ? avatar.vrm.scene.position : new THREE.Vector3(0,0,0);
-            const relX = parseFloat(document.getElementById("efk_posx").value) || 0;
-            const relY = parseFloat(document.getElementById("efk_posy").value) || 0;
-            const relZ = parseFloat(document.getElementById("efk_posz").value) || 0;
+            const relX = parseFloat(efkPosX.value) || 0;
+            const relY = parseFloat(efkPosY.value) || 0;
+            const relZ = parseFloat(efkPosZ.value) || 0;
 
             handle.setLocation(modelPosition.x + relX, modelPosition.y + relY, modelPosition.z + relZ);
+
+            // 2. スケール設定
+            const scale = parseFloat(efkScale.value) || 1.0;
+            handle.setScale(scale, scale, scale);
         }
     };
 
@@ -175,54 +247,86 @@
             effekseerContext = effekseer.createContext();
             
             // WebGLコンテキストの初期化設定
-            // メモリ不足(out of bounds)エラーを防ぐためにインスタンス数と矩形数を増やす
             effekseerContext.init(renderer.getContext(), {
                 instanceMaxCount: 8000,
                 squareMaxCount: 32000,
             });
             window.effekseerContext = effekseerContext;
 
-            // ★カスタムリソースローダーの設定★
-            // エフェクトファイル内で指定されたパス（テクスチャ等）を、ユーザーがアップロードしたFileオブジェクトにマッピングして読み込む
-            effekseerContext.setResourceLoader((path, onload, onerror) => {
-                // パスからファイル名のみ抽出 (フォルダ構造は無視してフラットに検索する簡易実装)
-                const filename = path.split('/').pop(); 
+            // ★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★
+            // ★★★ 修正箇所：カスタムリソースローダーの設定 ★★★
+            // ★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★
+
+            /**
+             * 画像を2のべき乗サイズに変換するヘルパー関数
+             * @param {HTMLImageElement} image - 変換元の画像
+             * @returns {HTMLCanvasElement|HTMLImageElement} - 変換後の画像（Canvasまたは元の画像）
+             */
+            const toPowerOfTwo = (image) => {
+                const isPOT = (n) => (n & (n - 1)) === 0 && n !== 0;
+                if (isPOT(image.width) && isPOT(image.height)) {
+                    return image; // 既にPOTサイズなら何もしない
+                }
+
+                const nextPOT = (v) => Math.pow(2, Math.ceil(Math.log2(v)));
+                const potWidth = nextPOT(image.width);
+                const potHeight = nextPOT(image.height);
                 
+                const canvas = document.createElement('canvas');
+                canvas.width = potWidth;
+                canvas.height = potHeight;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(image, 0, 0, image.width, image.height, 0, 0, potWidth, potHeight);
+                
+                return canvas;
+            };
+
+            effekseerContext.setResourceLoader((path, onload, onerror) => {
+                const filename = path.split('/').pop(); 
                 const file = resourceFilesMap[filename];
                 if (!file) {
                     console.warn(`Resource not found in selected files: ${path} (looking for ${filename})`);
                     if (onerror) onerror();
                     return;
                 }
-
+                
                 const ext = filename.split('.').pop().toLowerCase();
-                const objectUrl = URL.createObjectURL(file);
-
+                
+                // 画像ファイルの場合
                 if (['png', 'jpg', 'jpeg', 'bmp', 'gif'].includes(ext)) {
-                    // 画像の場合
-                    const img = new Image();
-                    img.onload = () => {
-                        onload(img);
-                        URL.revokeObjectURL(objectUrl);
-                    };
-                    img.onerror = (e) => {
-                        console.error("Image load failed", e);
-                        if(onerror) onerror();
-                    };
-                    img.src = objectUrl;
-                } else {
-                    // バイナリデータ (.bin, .efkmodel 等) の場合
                     const reader = new FileReader();
-                    reader.onload = () => {
-                        onload(reader.result);
+                    reader.onload = (e) => {
+                        const dataURL = e.target.result;
+                        const img = new Image();
+                        img.onload = () => {
+                            // ★★★ ここでPOT変換を行う ★★★
+                            const potImage = toPowerOfTwo(img);
+                            onload(potImage);
+                        };
+                        img.onerror = (err) => { 
+                            console.error(`Image load failed for ${filename}`, err); 
+                            if(onerror) onerror(); 
+                        };
+                        img.src = dataURL;
                     };
-                    reader.onerror = () => {
-                         console.error("Binary load failed");
-                         if(onerror) onerror();
+                    reader.onerror = () => { 
+                        console.error(`Failed to read image file as DataURL: ${filename}`); 
+                        if(onerror) onerror(); 
+                    };
+                    reader.readAsDataURL(file);
+                
+                // それ以外のバイナリファイルの場合 (.efkmodel, .binなど)
+                } else {
+                    const reader = new FileReader();
+                    reader.onload = () => { onload(reader.result); };
+                    reader.onerror = () => { 
+                        console.error(`Failed to read binary file: ${filename}`);
+                        if(onerror) onerror(); 
                     };
                     reader.readAsArrayBuffer(file);
                 }
             });
+            // ★★★★★★★★★★★ 修正箇所 終了 ★★★★★★★★★★★
 
             document.getElementById('efk-stop-btn').disabled = false;
 
@@ -252,27 +356,27 @@
     const efkLoadBtn = document.getElementById('efk-load-btn');
     const efkList = document.getElementById('efk-list');
 
-    // 指定されたFileオブジェクトをEffekseerにロードする関数
-    const loadEffectFromFile = (file) => {
+    const loadEffectFromFile = (file, autoPlay = false) => {
         if (!effekseerContext) return;
 
         const reader = new FileReader();
         reader.onload = (e) => {
             const arrayBuffer = e.target.result;
             
-            // 以前のエフェクトがあれば解放（推奨）
             if (currentLoadedEffect) {
                 effekseerContext.releaseEffect(currentLoadedEffect);
                 currentLoadedEffect = null;
             }
 
-            // ロード実行
             currentLoadedEffect = effekseerContext.loadEffect(
                 arrayBuffer, 
-                1.0, // scale
+                1.0, 
                 () => {
                     console.log(`Effect Loaded: ${file.name}`);
                     document.getElementById('efk-play-btn').disabled = false;
+                    if (autoPlay) {
+                        playCurrentEffect();
+                    }
                 },
                 (msg, url) => {
                     console.error("Failed to load effect.", msg, url);
@@ -283,7 +387,35 @@
         reader.readAsArrayBuffer(file);
     };
 
-    // Register Files ボタン
+    const updateBindingUI = () => {
+        const idx = animList.value;
+        const hasAnim = (idx !== "" && idx !== undefined);
+        
+        animPlayBtn.disabled = !hasAnim; 
+        
+        const isEfkReady = (!efkList.disabled && efkList.options.length > 0);
+        
+        bindBtn.disabled = !(hasAnim && isEfkReady);
+        
+        if (hasAnim) {
+            const boundName = animBindings[idx];
+            if (boundName) {
+                bindingStatus.textContent = `Linked: ${boundName}`;
+                bindingStatus.style.color = "#008000"; 
+                unbindBtn.disabled = false;
+            } else {
+                bindingStatus.textContent = "(No binding)";
+                bindingStatus.style.color = "#000";
+                unbindBtn.disabled = true;
+            }
+        } else {
+            bindingStatus.textContent = "(Select animation)";
+            bindingStatus.style.color = "#000";
+            bindBtn.disabled = true;
+            unbindBtn.disabled = true;
+        }
+    };
+
     efkLoadBtn.addEventListener('click', () => {
         if (!effekseerContext) {
             alert("Effekseer engine not ready.");
@@ -296,23 +428,19 @@
             return;
         }
 
-        // 1. リソースマップの更新 (全てのファイルをマップに登録)
         resourceFilesMap = {};
         
-        // リソース用inputのファイルを登録
         if (efkResInput.files) {
             for (let i = 0; i < efkResInput.files.length; i++) {
                 const f = efkResInput.files[i];
                 resourceFilesMap[f.name] = f;
             }
         }
-        // メインファイル自身もリソースとして登録しておく
         for (let i = 0; i < mainFiles.length; i++) {
             const f = mainFiles[i];
             resourceFilesMap[f.name] = f;
         }
 
-        // 2. プルダウンリストの更新
         efkList.innerHTML = '';
         efkFilesMap = {};
 
@@ -328,28 +456,26 @@
 
         efkList.disabled = false;
 
-        // 3. 先頭のエフェクトを自動ロード
         if (mainFiles.length > 0) {
             efkList.selectedIndex = 0;
             loadEffectFromFile(mainFiles[0]);
         }
+
+        updateBindingUI();
         
         console.log("Registered files. Resources:", Object.keys(resourceFilesMap).length, "Effects:", mainFiles.length);
     });
 
-    // プルダウン変更時
     efkList.addEventListener('change', (e) => {
         const name = e.target.value;
         const file = efkFilesMap[name];
         if (file) {
-            // エフェクト切り替え時に全停止するかは任意だが、ここでは継続再生を許可する設計
-            // ただし古いリソース開放のため loadEffectFromFile 内で releaseEffect している
             loadEffectFromFile(file);
         }
     });
 
 
-    // --- 以下、VRM関連 UI操作ロジック ---
+    // --- VRM関連 UI操作ロジック ---
     let selectedVrmFile = null, selectedVrmaFiles = [], selectedVrmaNames = [];
     document.getElementById('vrm-file').addEventListener('change', (e) => { selectedVrmFile = e.target.files[0]; });
     document.getElementById('vrma-files').addEventListener('change', (e) => {
@@ -381,8 +507,9 @@
       }
       
       animList.disabled = selectedVrmaFiles.length === 0;
-      document.getElementById('anim-play-btn').disabled = selectedVrmaFiles.length === 0;
       if (animList.options.length > 0 && selectedVrmaFiles.length > 0) animList.selectedIndex = 0;
+
+      updateBindingUI();
     });
 
     const animList = document.getElementById('anim-list');
@@ -391,18 +518,67 @@
     
     animPlayBtn.addEventListener('click', () => {
       let idx = parseInt(animList.value, 10);
-      if (!isNaN(idx)) avatar.action(idx);
+      if (!isNaN(idx)) {
+          avatar.action(idx); 
+
+          const boundEffectName = animBindings[idx];
+          if (boundEffectName && efkFilesMap[boundEffectName]) {
+              console.log(`Auto-playing linked effect: ${boundEffectName}`);
+              loadEffectFromFile(efkFilesMap[boundEffectName], true);
+              
+              efkList.value = boundEffectName;
+          }
+      }
     });
+
     animStopBtn.addEventListener('click', () => { avatar.action(-1); });
     
-    animList.addEventListener('change', () => { 
-        animPlayBtn.disabled = (animList.value === "" || animList.value === undefined); 
-    });
+    animList.addEventListener('change', updateBindingUI);
     
+    bindBtn.addEventListener('click', () => {
+        const animIdx = animList.value;
+        const effectName = efkList.value;
+
+        if (animIdx === "" || effectName === "") {
+            alert("Please select both an Animation and an Effect.");
+            return;
+        }
+
+        animBindings[animIdx] = effectName;
+        updateBindingUI();
+    });
+
+    unbindBtn.addEventListener('click', () => {
+        const animIdx = animList.value;
+        if (animIdx !== "") {
+            delete animBindings[animIdx];
+            updateBindingUI();
+        }
+    });
+
     document.getElementById('save-image-btn').addEventListener('click', () => {
       if (avatar && avatar.vrm) { avatar.saveAsImage('vrm_character.png'); } 
       else { alert('モデルが読み込まれていません。'); }
     });
+
+    // ▼▼▼ <script type="module"> の一番下、save-image-btn のイベントリスナーの後に追加 ▼▼▼
+    document.getElementById('bg-image-file').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file && avatar) {
+        const url = URL.createObjectURL(file);
+        avatar.setBackground(url, () => {
+          URL.revokeObjectURL(url); // メモリ解放
+        });
+      }
+    });
+
+    document.getElementById('clear-bg-btn').addEventListener('click', () => {
+      if (avatar) {
+        avatar.clearBackground();
+      }
+    });
+    // ▲▲▲ ここまで追加 ▲▲▲
+    
   </script>
 </body>
 </html>

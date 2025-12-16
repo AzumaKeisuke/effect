@@ -2,9 +2,8 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <title>VRMモデル＆アニメーション テストツール with Effekseer</title>
+  <title>VRMモデル＆アニメーション テストツール with Local Effekseer</title>
   <style>
-    /* CSSは変更なし */
     body { background: #7e7e7e; color: #fff; font-family: "Segoe UI", "Meiryo", sans-serif; margin: 0; }
     h1 { text-align: center; font-size: 2em; letter-spacing: 0.1em; color: #fff; margin: 1.5em 0 1em 0; text-shadow: 0 2px 8px #000, 0 0 2px #ffd60099; }
     .main-area { display: flex; flex-direction: row; justify-content: center; align-items: flex-start; gap: 2.5em; margin: 0 auto; max-width: 1200px; }
@@ -14,14 +13,18 @@
     .form-row label { font-weight: bold; min-width: 6em; color: #000000; letter-spacing: 0.04em; }
     button, select, input[type="file"] { font-size: 1em; padding: 0.43em 1.2em; border: 2px solid #fff; border-radius: 7px; background: #ffffff; color: #000000; font-weight: bold; transition: background 0.2s, color 0.2s, box-shadow 0.2s; margin-right: 0.5em; box-shadow: 0 4px 0 #979797, 0 2px 8px #0008; position: relative; top: 0; transition: background 0.2s, color 0.2s, box-shadow 0.15s, top 0.1s; }
     button:active, button:focus { background: #808080; color: #111; top: 2px; box-shadow: 0 2px 0 #fff, 0 1px 2px #0006; }
-    button:disabled, select:disabled { background: #636363; color: #888; border-color: #636363; box-shadow: none; }
+    button:disabled, select:disabled { background: #636363; color: #888; border-color: #636363; box-shadow: none; cursor: not-allowed; }
     .control-group { display: flex; flex-wrap: wrap; gap: 1.1em; justify-content: flex-start; }
     ::file-selector-button { border: 2px solid #000000; border-radius: 7px; background: #ffffff; color: #000000; font-weight: bold; padding: 0.4em 1em; margin-right: 0.6em; cursor: pointer; transition: background 0.2s, color 0.2s; }
     ::file-selector-button:active { background: #fff; color: #111; }
     input[type="file"] { color: #000000; border: none; background: #ffffff; font-weight: bold; max-width: 400px; }
+    .section-title { color: #333; font-weight: bold; margin: 0 0 0.5em 0; border-bottom: 2px solid #888; display: inline-block; }
+    /* スライドバーのスタイル */
+    input[type="range"] { flex-grow: 1; margin: 0; padding: 0; height: 1.5em; }
+    .param-row { display: flex; align-items: center; gap: 10px; }
+    .param-row input[type="number"] { width: 60px; text-align: right; margin-left: auto; }
   </style>
 
-  <!-- 修正点 1: ライブラリ読み込みの準備 (effekseer.js を追加) -->
   <script type="importmap">
   {
     "imports": {
@@ -32,128 +35,261 @@
     }
   }
   </script>
-  <!-- effekseer.js をあなたのスクリプトより前に読み込む -->
   <script src="js/effekseer.min.js"></script>
 
 </head>
 <body>
-  <h1>VRMモデル＆アニメーション テストツール with Effekseer</h1>
+  <h1>VRM & Local Effekseer Player</h1>
   <div class="main-area">
     <canvas id="avatar-canvas" width="600" height="800"></canvas>
     <div class="control-panel">
-      <!-- VRM/VRMA 関連のUI (変更なし) -->
-      <div class="form-row">
-        <label for="vrm-file">VRMファイル</label>
-        <input type="file" id="vrm-file" accept=".vrm">
-      </div>
-      <div class="form-row">
-        <label for="vrma-files">VRMAファイル</label>
-        <input type="file" id="vrma-files" accept=".vrma" multiple>
-        <span style="color:#000000;font-size:0.97em;">（最大15個）</span>
-      </div>
-      <div class="form-row">
-        <button id="load-model-btn">モデル&アニメ読み込み</button>
-      </div>
-      <hr style="border: none; border-top: 1.5px solid #fff; margin: 1.1em 0 0.8em 0;">
-      <div class="form-row">
-        <label for="anim-list">アニメーション選択</label>
-        <select id="anim-list" disabled>
-          <option value="">--- なし ---</option>
-        </select>
-      </div>
-      <div class="form-row">
-        <button id="anim-play-btn" disabled>再生</button>
-        <button id="anim-stop-btn">停止</button>
-      </div>
-      <hr style="border: none; border-top: 1.5px solid #fff; margin: 1.1em 0 0.8em 0;">
-      <div class="control-group">
-        <button onclick="avatar.lipSync(1)">口パク開始</button>
-        <button onclick="avatar.lipSync(-1)">口パク終了</button>
-      </div>
-      <div class="control-group">
-        <button onclick="avatar.blink(1)">まばたき開始</button>
-        <button onclick="avatar.blink(-1)">まばたき終了</button>
-      </div>
-      <div class="form-row">
-        <button id="save-image-btn">背景透過で保存</button>
+      <div>
+        <div class="section-title">VRM Model</div>
+        <div class="form-row">
+          <label for="vrm-file">VRM File</label>
+          <input type="file" id="vrm-file" accept=".vrm">
+        </div>
+        <div class="form-row">
+          <label for="vrma-files">VRMA Files</label>
+          <input type="file" id="vrma-files" accept=".vrma" multiple>
+        </div>
+        <div class="form-row">
+          <button id="load-model-btn">Load Model & Anim</button>
+        </div>
       </div>
 
-      <!-- 修正点 2: Effekseer用のUIを追加 -->
-      <hr style="border: none; border-top: 1.5px solid #fff; margin: 1.1em 0 0.8em 0;">
-      <div class="control-group" id="effekseer-buttons">
-        <button id="efk_btn_laser01" onclick="playEffect('Laser01');" disabled>Laser01</button>
-        <button id="efk_btn_laser02" onclick="playEffect('Laser02');" disabled>Laser02</button>
-        <button id="efk_btn_Simple_Ring_Shape1" onclick="playEffect('Simple_Ring_Shape1');" disabled>Simple_Ring_Shape1</button>
-        <button id="efk_btn_stop" onclick="effekseerContext.stopAll();" disabled>Stop Effects</button>
-      </div>
+      <hr style="border: none; border-top: 1.5px solid #fff; margin: 0.5em 0;">
+
       <div>
-        <p style="color:#000; margin-bottom: 0.5em;">エフェクト再生位置 (モデル中心からの相対座標)</p>
+        <div class="section-title">Animation Control</div>
         <div class="form-row">
-            X:<input id="efk_posx" type="number" value="0" style="width: 60px;">
-            Y:<input id="efk_posy" type="number" value="0" style="width: 60px;">
-            Z:<input id="efk_posz" type="number" value="0" style="width: 60px;">
+          <label for="anim-list">Select Anim</label>
+          <select id="anim-list" disabled>
+            <option value="">--- None ---</option>
+          </select>
         </div>
+        <div class="form-row">
+          <button id="anim-play-btn" disabled>Play</button>
+          <button id="anim-stop-btn">Stop</button>
+        </div>
+        <div class="form-row" style="background: rgba(0,0,0,0.05); padding: 5px; border-radius: 5px; border: 1px dashed #666; margin-top: 10px;">
+            <button id="bind-effect-btn" disabled style="font-size: 0.8em; padding: 0.3em 0.8em;">Bind Current Effect</button>
+            <button id="unbind-effect-btn" disabled style="font-size: 0.8em; padding: 0.3em 0.8em;">Unbind</button>
+            <span id="binding-status" style="font-size: 0.8em; color: #000; margin-left: 5px;">(No binding)</span>
+        </div>
+        <div class="control-group">
+            <button onclick="avatar.lipSync(1)">LipSync On</button>
+            <button onclick="avatar.lipSync(-1)">LipSync Off</button>
+            <button onclick="avatar.blink(1)">Blink On</button>
+            <button onclick="avatar.blink(-1)">Blink Off</button>
+        </div>
+      </div>
+
+      <hr style="border: none; border-top: 1.5px solid #fff; margin: 0.5em 0;">
+
+      <div>
+        <div class="section-title">Effekseer (Local)</div>
+        <div style="font-size: 0.9em; color:#333; margin-bottom: 10px;">
+            ※ .efkファイル(複数可)と、テクスチャ/モデル等を全て選択してください。
+        </div>
+        
+        <div class="form-row">
+            <label for="efk-main-file">1. .efk Files</label>
+            <input type="file" id="efk-main-file" accept=".efk, .efkefc" multiple>
+        </div>
+        <div class="form-row">
+            <label for="efk-res-files">2. Resources</label>
+            <input type="file" id="efk-res-files" multiple>
+            <span style="color:#000;font-size:0.8em;">(Textures, Models, etc)</span>
+        </div>
+        <div class="form-row">
+            <button id="efk-load-btn">Register Files</button>
+        </div>
+
+        <div class="form-row">
+            <label for="efk-list">Select Effect</label>
+            <select id="efk-list" disabled style="min-width: 150px;">
+                <option value="">--- None ---</option>
+            </select>
+        </div>
+
+        <div class="control-group" style="margin-top:1em;">
+            <button id="efk-play-btn" disabled>Play Effect</button>
+            <button id="efk-stop-btn" onclick="if(effekseerContext) effekseerContext.stopAll();" disabled>Stop All</button>
+        </div>
+        
+        <div style="margin-top: 1em;">
+            <p style="color:#000; margin-bottom: 0.5em; font-weight:bold;">Effect Parameters</p>
+            <label style="font-size: 0.9em; font-weight: normal; min-width: auto; color:#000; margin-bottom: 5px; display: block;">Position (Relative to VRM center)</label>
+            <div class="param-row">
+                <label style="min-width: 2em; font-weight: normal;">X:</label>
+                <input id="efk_posx_range" type="range" min="-5" max="5" step="0.05" value="0">
+                <input id="efk_posx" type="number" min="-5" max="5" step="0.05" value="0">
+            </div>
+            <div class="param-row">
+                <label style="min-width: 2em; font-weight: normal;">Y:</label>
+                <input id="efk_posy_range" type="range" min="-5" max="5" step="0.05" value="0">
+                <input id="efk_posy" type="number" min="-5" max="5" step="0.05" value="0">
+            </div>
+            <div class="param-row">
+                <label style="min-width: 2em; font-weight: normal;">Z:</label>
+                <input id="efk_posz_range" type="range" min="-5" max="5" step="0.05" value="0">
+                <input id="efk_posz" type="number" min="-5" max="5" step="0.05" value="0">
+            </div>
+
+            <label style="font-size: 0.9em; font-weight: normal; min-width: auto; color:#000; margin-top: 10px; margin-bottom: 5px; display: block;">Scale</label>
+            <div class="param-row">
+                <label style="min-width: 2em; font-weight: normal;">S:</label>
+                <input id="efk_scale_range" type="range" min="0.1" max="5" step="0.05" value="1.0">
+                <input id="efk_scale" type="number" min="0.1" max="5" step="0.05" value="1.0">
+            </div>
+        </div>
+      </div>
+
+      <hr style="border: none; border-top: 1.5px solid #fff; margin: 0.5em 0;">
+      <div class="form-row">
+        <button id="save-image-btn">Save Screenshot</button>
       </div>
 
     </div>
   </div>
 
   <script type="module">
-    // 修正点 3: Effekseer用のグローバル変数を準備
-    let effekseerContext = null;
-    let effekseerEffects = {};
-    window.effekseerContext = effekseerContext; // デバッグ用にグローバルに公開
-
-    // 再生関数をグローバルスコープに定義
-    window.playEffect = function (name) {
-      if (!effekseerContext || !effekseerEffects[name]) {
-        console.warn('Effekseer context or effect is not ready yet.');
-        return;
-      }
-      const handle = effekseerContext.play(effekseerEffects[name]);
-      if (handle) {
-        // VRMモデルの現在位置を取得
-        const modelPosition = avatar.vrm ? avatar.vrm.scene.position : new THREE.Vector3(0,0,0);
-        // UIからの相対座標を取得
-        const relX = parseFloat(document.getElementById("efk_posx").value) || 0;
-        const relY = parseFloat(document.getElementById("efk_posy").value) || 0;
-        const relZ = parseFloat(document.getElementById("efk_posz").value) || 0;
-        // モデル位置 + 相対座標 でエフェクトの最終位置を決定
-        handle.setLocation(modelPosition.x + relX, modelPosition.y + relY, modelPosition.z + relZ);
-      }
-    }
-
-
     import { AvatarLoader } from './avatarlib.js';
-    
-    // AvatarLoaderのコンストラクタでEffekseerの初期化も行うようにする
+    import * as THREE from 'three';
+
+    // Effekseer用変数
+    let effekseerContext = null;
+    let currentLoadedEffect = null; 
+    let resourceFilesMap = {}; 
+    let efkFilesMap = {}; 
+
+    const animBindings = {}; 
+    const bindBtn = document.getElementById('bind-effect-btn');
+    const unbindBtn = document.getElementById('unbind-effect-btn');
+    const bindingStatus = document.getElementById('binding-status');
+
+    // EffekseerパラメータUI要素の取得
+    const efkPosXRange = document.getElementById('efk_posx_range');
+    const efkPosYRange = document.getElementById('efk_posy_range');
+    const efkPosZRange = document.getElementById('efk_posz_range');
+    const efkPosX = document.getElementById('efk_posx');
+    const efkPosY = document.getElementById('efk_posy');
+    const efkPosZ = document.getElementById('efk_posz');
+    const efkScaleRange = document.getElementById('efk_scale_range');
+    const efkScale = document.getElementById('efk_scale');
+
+    // スライドバーと数値入力の同期ロジック (変更なし)
+    const setupSync = (rangeElement, numberElement) => {
+        rangeElement.addEventListener('input', () => { numberElement.value = rangeElement.value; });
+        numberElement.addEventListener('change', () => { 
+            let val = parseFloat(numberElement.value);
+            if (val < parseFloat(rangeElement.min)) val = parseFloat(rangeElement.min);
+            if (val > parseFloat(rangeElement.max)) val = parseFloat(rangeElement.max);
+            rangeElement.value = val;
+            numberElement.value = val;
+        });
+        numberElement.value = rangeElement.value;
+    };
+
+    setupSync(efkPosXRange, efkPosX);
+    setupSync(efkPosYRange, efkPosY);
+    setupSync(efkPosZRange, efkPosZ);
+    setupSync(efkScaleRange, efkScale);
+
+    window.effekseerContext = null;
+
+    // --- Effekseer 再生関数 (変更なし) ---
+    const playCurrentEffect = () => {
+        if (!effekseerContext || !currentLoadedEffect) {
+            console.warn('Effect not loaded.');
+            return;
+        }
+        
+        const handle = effekseerContext.play(currentLoadedEffect);
+        
+        if (handle) {
+            // 1. 位置合わせ
+            const modelPosition = avatar && avatar.vrm ? avatar.vrm.scene.position : new THREE.Vector3(0,0,0);
+            const relX = parseFloat(efkPosX.value) || 0;
+            const relY = parseFloat(efkPosY.value) || 0;
+            const relZ = parseFloat(efkPosZ.value) || 0;
+
+            handle.setLocation(modelPosition.x + relX, modelPosition.y + relY, modelPosition.z + relZ);
+
+            // 2. スケール設定
+            const scale = parseFloat(efkScale.value) || 1.0;
+            handle.setScale(scale, scale, scale);
+        }
+    };
+
+    document.getElementById('efk-play-btn').addEventListener('click', playCurrentEffect);
+
+
+    // --- メイン処理 ---
     let avatar = new AvatarLoader('avatar-canvas', (renderer) => {
-      // 修正点 4: Effekseerの初期化処理
-      // AvatarLoaderからrendererを受け取ってEffekseerをセットアップ
-      effekseer.initRuntime('js/effekseer.wasm', () => {
-        console.log("Effekseer runtime initialized.");
-        effekseerContext = effekseer.createContext();
-        effekseerContext.init(renderer.getContext());
-        window.effekseerContext = effekseerContext; // 更新
+        // Effekseer 初期化
+        effekseer.initRuntime('js/effekseer.wasm', () => {
+            console.log("Effekseer runtime initialized.");
+            effekseerContext = effekseer.createContext();
+            
+            // WebGLコンテキストの初期化設定
+            effekseerContext.init(renderer.getContext(), {
+                instanceMaxCount: 8000,
+                squareMaxCount: 32000,
+            });
+            window.effekseerContext = effekseerContext;
 
-        // エフェクトをロード
-        // パスは適宜修正してください (例: 'effects/Laser01.efkpkg')
-        effekseerEffects["Laser01"] = effekseerContext.loadEffect("effects/Laser01.efk");
-        effekseerEffects["Laser02"] = effekseerContext.loadEffect("effects/Laser02.efk");
-        effekseerEffects["Simple_Ring_Shape1"] = effekseerContext.loadEffect("effects/Simple_Ring_Shape1.efk");
-        // ボタンを有効化
-        document.getElementById('efk_btn_laser01').disabled = false;
-        document.getElementById('efk_btn_laser02').disabled = false;
-        document.getElementById('efk_btn_Simple_Ring_Shape1').disabled = false;
-        document.getElementById('efk_btn_stop').disabled = false;
-        console.log("Effekseer effects loaded and buttons enabled.");
+            // ★★★ 修正箇所: カスタムリソースローダーの設定 ★★★
+            effekseerContext.setResourceLoader((path, onload, onerror) => {
+                const filename = path.split('/').pop(); 
+                const file = resourceFilesMap[filename];
+                if (!file) {
+                    console.warn(`Resource not found in selected files: ${path} (looking for ${filename})`);
+                    if (onerror) onerror();
+                    return;
+                }
+                
+                const ext = filename.split('.').pop().toLowerCase();
+                
+                if (['png', 'jpg', 'jpeg', 'bmp', 'gif'].includes(ext)) {
+                    // ★修正: FileReaderでData URLとして画像を読み込む
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        const dataURL = e.target.result;
+                        const img = new Image();
+                        // ローカルファイルでもセキュリティ問題を回避しやすい
+                        img.onload = () => {
+                            onload(img);
+                        };
+                        img.onerror = (e) => { 
+                            console.error(`Image load failed (DataURL) for ${filename}`, e); 
+                            if(onerror) onerror(); 
+                        };
+                        img.src = dataURL;
+                    };
+                    reader.onerror = () => { 
+                        console.error("DataURL read failed"); 
+                        if(onerror) onerror(); 
+                    };
+                    reader.readAsDataURL(file); // Data URLとして読み込み
+                    
+                } else {
+                    // バイナリファイル (.efkmodel, .binなど)
+                    const reader = new FileReader();
+                    reader.onload = () => { onload(reader.result); };
+                    reader.onerror = () => { console.error("Binary load failed"); if(onerror) onerror(); };
+                    reader.readAsArrayBuffer(file);
+                }
+            });
+            // ★★★ 修正箇所 終了 ★★★
 
-      }, () => console.error("Failed to initialize Effekseer runtime."));
+            document.getElementById('efk-stop-btn').disabled = false;
+
+        }, () => console.error("Failed to initialize Effekseer runtime."));
     });
 
-    // 修正点 5: アニメーションループにEffekseerの処理を統合
-    // avatarlib.js側でループを管理する想定
-    // AvatarLoaderのstartAnimationを修正する必要がある
+    // レンダリングループフック (変更なし)
     avatar.onAnimate = (deltaTime) => {
         if (effekseerContext) {
             effekseerContext.update(deltaTime * 60.0);
@@ -167,10 +303,135 @@
             avatar.renderer.resetState();
         }
     };
-    
     window.avatar = avatar;
 
-    // --- 以下、既存のUI操作ロジック (ほぼ変更なし) ---
+
+    // --- Effekseer ファイル読み込み UI処理 (変更なし) ---
+    const efkMainInput = document.getElementById('efk-main-file');
+    const efkResInput = document.getElementById('efk-res-files');
+    const efkLoadBtn = document.getElementById('efk-load-btn');
+    const efkList = document.getElementById('efk-list');
+
+    const loadEffectFromFile = (file, autoPlay = false) => {
+        if (!effekseerContext) return;
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const arrayBuffer = e.target.result;
+            
+            if (currentLoadedEffect) {
+                effekseerContext.releaseEffect(currentLoadedEffect);
+                currentLoadedEffect = null;
+            }
+
+            currentLoadedEffect = effekseerContext.loadEffect(
+                arrayBuffer, 
+                1.0, 
+                () => {
+                    console.log(`Effect Loaded: ${file.name}`);
+                    document.getElementById('efk-play-btn').disabled = false;
+                    if (autoPlay) {
+                        playCurrentEffect();
+                    }
+                },
+                (msg, url) => {
+                    console.error("Failed to load effect.", msg, url);
+                    alert(`Failed to load effect: ${file.name}\nResource might be missing.`);
+                }
+            );
+        };
+        reader.readAsArrayBuffer(file);
+    };
+
+    const updateBindingUI = () => {
+        const idx = animList.value;
+        const hasAnim = (idx !== "" && idx !== undefined);
+        
+        animPlayBtn.disabled = !hasAnim; 
+        
+        const isEfkReady = (!efkList.disabled && efkList.options.length > 1);
+        
+        bindBtn.disabled = !(hasAnim && isEfkReady);
+        
+        if (hasAnim) {
+            const boundName = animBindings[idx];
+            if (boundName) {
+                bindingStatus.textContent = `Linked: ${boundName}`;
+                bindingStatus.style.color = "#008000"; 
+                unbindBtn.disabled = false;
+            } else {
+                bindingStatus.textContent = "(No binding)";
+                bindingStatus.style.color = "#000";
+                unbindBtn.disabled = true;
+            }
+        } else {
+            bindingStatus.textContent = "(Select animation)";
+            bindingStatus.style.color = "#000";
+            bindBtn.disabled = true;
+            unbindBtn.disabled = true;
+        }
+    };
+
+    efkLoadBtn.addEventListener('click', () => {
+        if (!effekseerContext) {
+            alert("Effekseer engine not ready.");
+            return;
+        }
+
+        const mainFiles = efkMainInput.files;
+        if (!mainFiles || mainFiles.length === 0) {
+            alert("Please select .efk file(s).");
+            return;
+        }
+
+        resourceFilesMap = {};
+        
+        if (efkResInput.files) {
+            for (let i = 0; i < efkResInput.files.length; i++) {
+                const f = efkResInput.files[i];
+                resourceFilesMap[f.name] = f;
+            }
+        }
+        for (let i = 0; i < mainFiles.length; i++) {
+            const f = mainFiles[i];
+            resourceFilesMap[f.name] = f;
+        }
+
+        efkList.innerHTML = '';
+        efkFilesMap = {};
+
+        for (let i = 0; i < mainFiles.length; i++) {
+            const f = mainFiles[i];
+            efkFilesMap[f.name] = f;
+
+            const opt = document.createElement('option');
+            opt.value = f.name;
+            opt.textContent = f.name;
+            efkList.appendChild(opt);
+        }
+
+        efkList.disabled = false;
+
+        if (mainFiles.length > 0) {
+            efkList.selectedIndex = 0;
+            loadEffectFromFile(mainFiles[0]);
+        }
+
+        updateBindingUI();
+        
+        console.log("Registered files. Resources:", Object.keys(resourceFilesMap).length, "Effects:", mainFiles.length);
+    });
+
+    efkList.addEventListener('change', (e) => {
+        const name = e.target.value;
+        const file = efkFilesMap[name];
+        if (file) {
+            loadEffectFromFile(file);
+        }
+    });
+
+
+    // --- VRM関連 UI操作ロジック (変更なし) ---
     let selectedVrmFile = null, selectedVrmaFiles = [], selectedVrmaNames = [];
     document.getElementById('vrm-file').addEventListener('change', (e) => { selectedVrmFile = e.target.files[0]; });
     document.getElementById('vrma-files').addEventListener('change', (e) => {
@@ -179,34 +440,81 @@
       selectedVrmaFiles = files;
       selectedVrmaNames = files.map(f => f.name);
     });
+    
     document.getElementById('load-model-btn').addEventListener('click', async () => {
       if (!selectedVrmFile) { alert('VRMファイルを選択してください'); return; }
       avatar.clearScene();
       await avatar.loadModelFromFile(selectedVrmFile, selectedVrmaFiles);
+      
       const animList = document.getElementById('anim-list');
       animList.innerHTML = '';
-      selectedVrmaNames.forEach((name, idx) => {
-        let opt = document.createElement('option');
-        opt.value = idx;
-        opt.textContent = name;
-        animList.appendChild(opt);
-      });
+      if (selectedVrmaFiles.length === 0) {
+          let opt = document.createElement('option');
+          opt.value = "";
+          opt.textContent = "--- None ---";
+          animList.appendChild(opt);
+      } else {
+          selectedVrmaNames.forEach((name, idx) => {
+            let opt = document.createElement('option');
+            opt.value = idx;
+            opt.textContent = name;
+            animList.appendChild(opt);
+          });
+      }
+      
       animList.disabled = selectedVrmaFiles.length === 0;
-      document.getElementById('anim-play-btn').disabled = selectedVrmaFiles.length === 0;
-      if (animList.options.length > 0) animList.selectedIndex = 0;
+      if (animList.options.length > 0 && selectedVrmaFiles.length > 0) animList.selectedIndex = 0;
+
+      updateBindingUI();
     });
+
     const animList = document.getElementById('anim-list');
     const animPlayBtn = document.getElementById('anim-play-btn');
     const animStopBtn = document.getElementById('anim-stop-btn');
+    
     animPlayBtn.addEventListener('click', () => {
       let idx = parseInt(animList.value, 10);
-      if (!isNaN(idx)) avatar.action(idx);
+      if (!isNaN(idx)) {
+          avatar.action(idx); 
+
+          const boundEffectName = animBindings[idx];
+          if (boundEffectName && efkFilesMap[boundEffectName]) {
+              console.log(`Auto-playing linked effect: ${boundEffectName}`);
+              loadEffectFromFile(efkFilesMap[boundEffectName], true);
+              
+              efkList.value = boundEffectName;
+          }
+      }
     });
+
     animStopBtn.addEventListener('click', () => { avatar.action(-1); });
-    animList.addEventListener('change', () => { animPlayBtn.disabled = (animList.value === "" || animList.value === undefined); });
+    
+    animList.addEventListener('change', updateBindingUI);
+    
+    bindBtn.addEventListener('click', () => {
+        const animIdx = animList.value;
+        const effectName = efkList.value;
+
+        if (animIdx === "" || effectName === "") {
+            alert("Please select both an Animation and an Effect.");
+            return;
+        }
+
+        animBindings[animIdx] = effectName;
+        updateBindingUI();
+    });
+
+    unbindBtn.addEventListener('click', () => {
+        const animIdx = animList.value;
+        if (animIdx !== "") {
+            delete animBindings[animIdx];
+            updateBindingUI();
+        }
+    });
+
     document.getElementById('save-image-btn').addEventListener('click', () => {
-      if (avatar) { avatar.saveAsImage('vrm_character.png'); } 
-      else { alert('先にモデルを読み込んでください。'); }
+      if (avatar && avatar.vrm) { avatar.saveAsImage('vrm_character.png'); } 
+      else { alert('モデルが読み込まれていません。'); }
     });
   </script>
 </body>

@@ -268,4 +268,44 @@ action(animationID) {
     this.camera.updateProjectionMatrix();
   }
 
+  /**
+   * 背景画像を設定します。アスペクト比を維持し、はみ出す部分はクロップされます。
+   * @param {string} url - 画像のURL
+   * @param {function} onLoad - 読み込み完了時のコールバック
+   */
+  setBackground(url, onLoad) {
+    const textureLoader = new THREE.TextureLoader();
+    textureLoader.load(url, (texture) => {
+      const canvasAspect = this.renderer.domElement.width / this.renderer.domElement.height;
+      const imageAspect = texture.image.width / texture.image.height;
+
+      const aspect = imageAspect / canvasAspect;
+
+      // アスペクト比を比較し、テクスチャの表示範囲を調整
+      if (aspect > 1) { // 画像が横長の場合
+        texture.offset.x = (1 - 1 / aspect) / 2;
+        texture.repeat.x = 1 / aspect;
+      } else { // 画像が縦長または同じ比率の場合
+        texture.offset.y = (1 - aspect) / 2;
+        texture.repeat.y = aspect;
+      }
+      
+      texture.colorSpace = THREE.SRGBColorSpace;
+      this.scene.background = texture;
+
+      if (onLoad) {
+        onLoad();
+      }
+    });
+  }
+
+  /**
+   * 背景をクリアします（透明に戻します）。
+   */
+  clearBackground() {
+    this.scene.background = null;
+  }
+
+  // ▲▲▲ ここまで追加 ▲▲▲
+
 }
